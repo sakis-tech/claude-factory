@@ -1,0 +1,27 @@
+{
+  "repos": [
+    "DEIN-GITHUB-NAME/dein-repo"
+  ],
+  "label": "factory",
+  "maxParallel": 1,
+  "model": "opus",
+  "workflow": "pocock",
+  "pollSeconds": 60,
+  "jobTimeoutMinutes": 360,
+  "hangMinutes": 20,
+  "containerMemory": "3g",
+  "tests": {
+    "slots": 2,
+    "maxMinutes": 15
+  },
+  "e2e": {
+    "workers": 2
+  },
+  "allowedUsers": [],
+  "preview": {
+    "host": "AUTO",
+    "domain": "",
+    "password": "AUTO",
+    "max": 1
+  }
+}

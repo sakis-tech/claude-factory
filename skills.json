@@ -1,0 +1,9 @@
+{
+  "repo": "mattpocock/skills",
+  "marketplace": "mattpocock",
+  "plugin": "mattpocock-skills",
+  "commit": "b2fb44151ea2afdfc7a15b5928eff495285e2dc4",
+  "date": "2026-12-07",
+  "branch": "main",
+  "factorySkills": ["to-tickets", "implement-spec", "implement", "tdd", "code-review", "diagnosing-bugs", "retro", "setup-matt-pocock-skills", "grill-with-docs", "to-spec"]
+}
