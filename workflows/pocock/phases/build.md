@@ -13,6 +13,8 @@ Die Factory meldet `architecture`, `diagnosing` und `implementing` selbst. Du me
 
 **Code-Review** (`mattpocock-skills:code-review`, in jedem Schritt, der es aufruft): Zu den Standards-Quellen gehören `/factory/workflows/pocock/testarten.md` und die Stack-Regeln, also die Stack-Packs, die `docs/stack.md` nennt, unter `/factory/stacks/<name>.md` (lesen, nichts ins Projekt kopieren). Ein Befund bei Verstoß nennt die Regel.
 
+**Befund, der Code nur aufräumt** (zusammenfassen, vereinfachen, verschieben): Das Verhalten bleibt gleich. Such vor dem Umbau Eingaben, bei denen alte und neue Fassung verschieden antworten könnten (andere Stelle, andere Reihenfolge, mehrere Abweichungen zugleich), und halte sie als Test fest, der vorher und nachher grün ist. Behebt ein Teil-Agent die Befunde, steht das in seinem Auftrag. Weil: Die vorhandenen Tests kennen nur die Fälle, an die beim ersten Schreiben gedacht wurde.
+
 **Ehrlich einschätzen:** Im PR-Text unter „Merge Danger“ offen sagen, was riskant ist und wo du unsicher bist.
 
 **Ende eines Schritts** (`/mattpocock-skills:to-tickets`, `/mattpocock-skills:diagnosing-bugs`, `/mattpocock-skills:implement-spec`, `/mattpocock-skills:implement`), genau in dieser Reihenfolge:
