@@ -2,6 +2,7 @@
 
 Neueste Einträge oben. Je Änderung eine Zeile: Datum und ein Satz.
 
+- 2026-12-16: Die Abnahme überspringt Wartezeiten der App, indem sie die Zeitstempel ihrer Testdaten zurückdatiert, statt die Frist abzuwarten.
 - 2026-12-12: Die Factory hat ein eigenes Repo ohne Vorgeschichte, eine neue README für Einsteiger mit Dank an das Original, und die Abschnitte für Entwickler stehen in `docs/entwickeln.md`.
 - 2026-12-12: Neue Einstellung `anzeige` (Board, Statusseite oder beides): Mit Board werden Tickets eigene Karten, die Karte des Features zeigt Skill, Tätigkeit, Prüflauf und Seit, `setup.sh` fragt danach und richtet die Statusseite mit ein, und das alte Feld „Factory“ wird nicht mehr gelöscht.
 - 2026-12-12: Der Runner erkennt Ticket-Stufen, Skill, Tätigkeit, Prüflauf und Beginn des Schritts selbst aus dem Lauf-Protokoll und schreibt sie in seine Status-Datei; die Statusseite liest sie nur noch dort ab.
