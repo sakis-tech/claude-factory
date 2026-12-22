@@ -35,6 +35,10 @@ budget_step() { # $1 Issue-Nr: Frage zum Zeitbudget, wenn ein PR bereit ist
   echo "Zeitbudget: Lies im neuesten Bau-Bericht mit dem Feld verify ($DATA_DIR/runs/*__${REPO//\//__}__$1__build.json) den Wert verify.overBudget. Ist er true, war der letzte Prüflauf zu lang, und im Pull Request steht dazu ein Vermerk der Factory mit demselben Commit (verify.sha): Frag den Nutzer zusätzlich „ausdünnen oder Budget anheben?“, mit Dauer, Budget, den langsamsten Tests in einem Satz und deiner Empfehlung. Die Antwort setzt du nach dem Merge um: anheben = budgetMinutes in .factory/setup.json, ausdünnen = eigenes Issue. Die Frage hält den Merge nicht auf. Sonst frag nicht, auch wenn im Pull Request ein älterer Vermerk steht."
 }
 
+flaky_step() { # $1 Issue-Nr: wacklige Tests aus dem Bau weitergeben, wenn ein PR bereit ist
+  echo "Wackler: Nennt der neueste Bau-Bericht ($DATA_DIR/runs/*__${REPO//\//__}__$1__build.json) im Feld flaky Tests, hat die Factory zu jedem ein Issue „Wackliger Test: …“ angelegt (Merkmal sf-flaky im Text). Gib jedes davon, das noch offen ist und kein Label factory hat, an die Factory: Kennst du die Ursache schon, schreib sie als Kommentar dazu, dann setz das Label factory; sein Text ist der Auftrag. Nenn die Nummern dem Nutzer in einem Satz im 👉. Das hält den Merge nicht auf."
+}
+
 live_update_block() { # Hinweis aufs Live-Update für den Feature-Chat nach der Retro; leer, wenn aus oder nichts offen
   [ -n "$LIVE_UPDATE_DOC" ] || return 0
   local open; open=$(cd "$LIVE_DIR" && for n in *; do [ -f "$n" ] && echo "#$n $(cat "$n")"; done)
