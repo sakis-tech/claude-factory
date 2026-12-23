@@ -1,9 +1,13 @@
 # Muster für Projekt-Eigenes. Gelesen vom Neutralitäts-Test (runner/main.test.ts) und vom pre-push hook.
 # Spalten mit Tab getrennt: Regel, gilt für (alles = Dateien und Commit-Nachrichten, nachricht = nur Commit-Nachrichten), i = Groß/klein egal, Muster (Perl/JS-Regex).
+# Namen des eigenen Projekts stehen nicht hier (das Repo ist öffentlich), sondern auf dem Server in /etc/software-factory/eigene-namen.txt.
 # Buchstaben in eckigen Klammern verhindern, dass diese Datei sich selbst meldet.
 projekt-nummer	alles	-	PROJ-\d+
 issue-verweis	alles	-	[\w.-]+(/[\w.-]+)?#\d+\b
 tailnet-adresse	alles	-	\.ts\.net\b
 urheber-spur	alles	i	[h]ostinger|[a]lex ?sprogis|[a]lexpeclub|[a]lexclaude|\b[a]lex\b
+interne-ip	alles	-	\b(10(\.\d{1,3}){3}|192\.168(\.\d{1,3}){2}|172\.(1[6-9]|2\d|3[01])(\.\d{1,3}){2}|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])(\.\d{1,3}){2})\b
+projekt-pfad	alles	-	/root/projects/(?!repo\b)[\w.-]+|/home/(?!pwuser\b)[a-z][\w.-]*
+zugangsdaten	alles	-	\bgh[pousr]_[A-Za-z0-9]{20,}|\bgithub_pat_\w{20,}|\bsk-ant-[a-z]+\d+-[\w-]{20,}|\bAKIA[0-9A-Z]{16}\b|-----BEGIN [A-Z ]*PRIVATE KEY
 nummer	nachricht	-	#\d+
 chat-link	nachricht	-	claude\.ai/code/session_

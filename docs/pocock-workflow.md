@@ -12,7 +12,7 @@ Die Factory arbeitet nach dem Entwicklungsworkflow von **Matt Pocock** und nutzt
   2. **`/mattpocock-skills:to-tickets`:** zerlegt die Spec in Tickets (Sub-Issues mit Abhängigkeiten) und schreibt die Zerlegung zur Info ins Issue.
   3. **`/mattpocock-skills:implement-spec`:** setzt die Tickets mit Teil-Agenten um, testgetrieben, gleicht danach jedes Akzeptanzkriterium mit einem Test ab und macht `/mattpocock-skills:code-review` (Pflicht). Entwurfs-PR im Format von Matts Skill `pr`.
   4. **Abschluss:** Pflicht-Checks (`factory-verify`) auf dem gepushten Stand, dann die **unabhängige Abnahme** durch einen zweiten Agent.
-- **Am Ende wieder du:** Pull Request prüfen und mergen. Danach startet die Retro (siehe [extras.md](extras.md), „Retro nach jedem Merge“).
+- **Am Ende wieder du:** Pull Request prüfen und mergen. Danach startest du die Retro (siehe [extras.md](extras.md), „Retro nach jedem Merge“).
 
 ## Das Handbuch
 
@@ -59,7 +59,7 @@ Im Projekt in Claude Code:
 1. `/mattpocock-skills:grill-with-docs` und beschreib, was du entwickeln willst, mit dem Warum. Beantworte die Fragen, bis ihr euch einig seid. Dabei entstehen `GLOSSARY.md` und bei harten Entscheidungen ADRs unter `docs/adr/`. Commit und push.
 2. `/mattpocock-skills:to-spec` in derselben Session (nicht vorher `/clear`, die Spec entsteht aus dem Gespräch). Die Spec landet als GitHub Issue mit dem Label `factory`.
 
-Ab da arbeitet die Factory. Den Stand siehst du auf dem Board und im Issue. Am Ende bekommst du einen Pull Request mit Vorschau und Abnahmebericht. Prüfen, mergen; die Retro startet danach von selbst.
+Ab da arbeitet die Factory. Den Stand siehst du auf dem Board und im Issue. Am Ende bekommst du einen Pull Request mit Vorschau und Abnahmebericht. Prüfen, mergen. Danach bittet dich der Feature-Chat, die Retro zu starten (siehe [extras.md](extras.md), „Retro nach jedem Merge“).
 
 Bugs gehen auch ohne Spec: Issue mit den Labels `bug` und `factory`, beschreiben, was falsch ist und was du stattdessen erwartest. Die Factory repariert es mit `/mattpocock-skills:diagnosing-bugs`, ohne Tickets.
 

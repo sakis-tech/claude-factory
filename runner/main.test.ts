@@ -13,6 +13,7 @@ import {
   activeLimitPause, agentLimits, archiveRun, backoffMs, resumeMode, buildPrompt, limitHit, limitPauseUntil, loadLimits, networkBackoffMs, networkHit, NETWORK_WAIT_MS, nearlyExhausted, parseLimits, saveLimits, LIMIT_RESUME_BUFFER_MS, LIMIT_UNKNOWN_WAIT_MS, caddyConfig, previewLink, previewPort, e2eEnv, humanCommentsSinceFactory, unreadHumanComments, latestCommentAt, lastFactoryMarker, readJobFile, redact,
   reworksSinceApproval, setFactoryLogin, writeJobFile, loadConfig, skillsGate, skillsUpdateDue, skillsUpdateNext, type Config,
 } from "./main.ts";
+import { runStats, runStatsText } from "../scripts/run-stats.ts";
 import { memoryAdvice, parseMemoryMB } from "../scripts/memory-advice.ts";
 
 const tmp = () => mkdtempSync(join(tmpdir(), "sf-test-"));
@@ -1786,6 +1787,109 @@ cat >/dev/null; exit 0
   assert.ok(!down.done, "nichts als gemeldet markiert");
 });
 
+test("factory-report: In der letzten Abnahme-Runde wird eine Rückgabe abgelehnt, bevor GitHub etwas erfährt; vorher geht sie durch", () => {
+  const run = (last: string) => {
+    const work = tmp(), bin = join(work, "bin"), log = join(work, "gh.log");
+    mkdirSync(bin);
+    writeFileSync(join(bin, "gh"), `#!/usr/bin/env bash\necho "gh $*" >> "${log}"\n[ "$1 $2" = "issue view" ] && { echo "factory:accepting"; exit 0; }\ncat >/dev/null; exit 0\n`, { mode: 0o755 });
+    writeFileSync(join(work, "befunde.md"), "Befund");
+    const r = spawnSync("bash", [report, "rework", "Befund", "--body-file", join(work, "befunde.md")], {
+      env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, FACTORY_WORK: work, REPO: "a/b", ISSUE: "7", PHASE: "accept", FACTORY_LAST_ROUND: last }, encoding: "utf8" });
+    return { r, called: existsSync(log), done: existsSync(join(work, "step-done")) };
+  };
+  const last = run("1");
+  assert.equal(last.r.status, 2);
+  assert.match(last.r.stderr, /factory-report unresolved/);
+  assert.deepEqual([last.called, last.done], [false, false]);
+  const before = run("0");
+  assert.equal(before.r.status, 0, before.r.stderr);
+  assert.ok(before.done);
+});
+
+test("tick: Nach maxReworks Rückgaben bekommt die Abnahme die Sperre für die letzte Runde, vorher nicht", asRoot, async () => {
+  setFactoryLogin("factory-bot");
+  const back = c("factory-bot", "<!-- software-factory:rework:accept -->\nBefund");
+  for (const [comments, locked] of [[[back], false], [[back, back], true]] as const) {
+    const w = world({ label: "factory:accepting", comments: [...comments] });
+    w.exists = false;
+    await w.tick();
+    assert.equal(w.launched?.phase, "accept");
+    assert.equal(w.run.includes("FACTORY_LAST_ROUND=1"), locked);
+  }
+});
+
+// ---------- Startskript: GitHub kurz nicht erreichbar ----------
+
+/** Startet eine Kopie von entrypoint.sh mit echtem Git, gespieltem gh und gespieltem Claude. `fail` = so oft scheitert ein Aufruf, der so beginnt. */
+function entry(o: { fail?: Record<string, number>; subs?: number; branch?: boolean; error?: string }) {
+  const d = tmp(), work = join(d, "work"), factory = join(d, "factory"), bin = join(d, "bin"), remote = join(d, "remote.git");
+  for (const x of [work, bin, join(d, "skills", ".claude-plugin"), join(factory, "workflows/pocock/phases"), join(factory, "workflows/pocock/steps")]) mkdirSync(x, { recursive: true });
+  writeFileSync(join(d, "skills", ".claude-plugin", "plugin.json"), "{}");
+  for (const f of ["playbook", "phases/build", "steps/to-tickets", "steps/implement-spec", "steps/finish"]) writeFileSync(join(factory, "workflows/pocock", `${f}.md`), f);
+  writeFileSync(join(work, "prompt.md"), "Auftrag");
+  const git = (...a: string[]) => execFileSync("git", ["-C", join(d, "seed"), "-c", "user.name=t", "-c", "user.email=t@example.org", ...a], { stdio: "pipe" });
+  execFileSync("git", ["init", "-q", "--bare", "-b", "main", remote]);
+  execFileSync("git", ["init", "-q", "-b", "main", join(d, "seed")]);
+  git("commit", "-q", "--allow-empty", "-m", "Start"); git("push", "-q", remote, "main");
+  if (o.branch) { git("commit", "-q", "--allow-empty", "-m", "Stand des vorigen Laufs"); git("push", "-q", remote, "main:factory/7"); }
+  const realGit = execFileSync("bash", ["-c", "command -v git"], { encoding: "utf8" }).trim();
+  const guard = `for a in ${Object.keys(o.fail ?? {}).map((k) => `"${k}"`).join(" ")}; do
+  case "$ME $*" in "$a"*) f="${d}/n-$(echo "$a" | tr ' /' '__')"; n=$(( $(cat "$f" 2>/dev/null || echo 0) + 1 )); echo "$n" > "$f"
+    case "$a" in ${Object.entries(o.fail ?? {}).map(([k, n]) => `"${k}") max=${n};;`).join(" ")} esac
+    [ "$n" -le "$max" ] && { echo "${o.error ?? "error connecting to api.github.com"}" >&2; exit 1; };; esac
+done`;
+  writeFileSync(join(bin, "git"), `#!/usr/bin/env bash\nME=git\n${guard}\nexec ${realGit} "$@"\n`, { mode: 0o755 });
+  writeFileSync(join(bin, "gh"), `#!/usr/bin/env bash\nME=gh\n${guard}
+case "$1 $2" in
+  "api user") [ "$4" = .login ] && echo bot || echo 1 ;;
+  "repo clone") ${realGit} clone -q "${remote}" "$4" ;;
+  "repo view") echo main ;;
+  "issue view") echo ${o.subs ?? 0} ;;
+esac
+exit 0\n`, { mode: 0o755 });
+  writeFileSync(join(bin, "factory-report"), "#!/bin/sh\nexit 0\n", { mode: 0o755 });
+  writeFileSync(join(factory, "step.sh"), `#!/bin/sh\nhead -n 1 >> "${d}/steps"\n`, { mode: 0o755 });
+  const script = join(d, "entrypoint.sh");
+  writeFileSync(script, readFileSync(new URL("../image/entrypoint.sh", import.meta.url), "utf8")
+    .replaceAll("/tmp/factory-playbook.md", join(d, "playbook.md")).replace(/\/work(?!flows)/g, work).replaceAll('"/factory/', `"${factory}/`).replaceAll(" /factory/step.sh", ` ${factory}/step.sh`));
+  const r = spawnSync("bash", [script], { encoding: "utf8", timeout: 60_000, env: { ...process.env, HOME: d, PATH: `${bin}:${process.env.PATH}`, REPO: "a/b", ISSUE: "7", BRANCH: "factory/7",
+    PHASE: "build", MODE: "retry", FACTORY_SKILLS_DIR: join(d, "skills"), FACTORY_NET_RETRY_SECONDS: "0" } });
+  const read = (f: string) => (existsSync(f) ? readFileSync(f, "utf8") : "");
+  const head = existsSync(join(work, "repo")) ? spawnSync(realGit, ["-C", join(work, "repo"), "log", "-1", "--format=%s"], { encoding: "utf8" }).stdout.trim() : "";
+  return { code: r.status, out: r.stdout + r.stderr, steps: read(join(d, "steps")), log: read(join(work, "claude.jsonl")), head };
+}
+
+test("entrypoint: kurze GitHub-Aussetzer beim Start werden wiederholt, der Lauf geht normal weiter", () => {
+  const r = entry({ fail: { "gh api user": 2, "gh repo clone": 1, "git fetch": 2, "gh repo view": 1, "git ls-remote": 2, "gh issue view": 3 }, branch: true });
+  assert.equal(r.code, 0, r.out);
+  assert.match(r.steps, /to-tickets/);
+  assert.equal(r.head, "Stand des vorigen Laufs");
+});
+
+test("entrypoint: bleibt GitHub weg, startet kein Schritt und der Runner erkennt eine Netz-Pause; ein anderer Fehler bleibt ein Absturz", () => {
+  for (const call of ["gh api user", "gh repo clone", "git ls-remote"]) {
+    const r = entry({ fail: { [call]: 99 }, branch: true });
+    assert.notEqual(r.code, 0, call);
+    assert.equal(r.steps, "", call);
+    assert.equal(networkHit(r.log)?.type, "network", `${call}: ${r.log}`);
+  }
+  const auth = entry({ fail: { "gh api user": 99 }, error: "HTTP 401: Bad credentials" });
+  assert.notEqual(auth.code, 0);
+  assert.equal(networkHit(auth.log), null);
+});
+
+test("entrypoint: Tickets werden nur zerlegt, wenn es sicher noch keine gibt", () => {
+  assert.match(entry({ subs: 0 }).steps, /to-tickets/);
+  const again = entry({ subs: 3 });
+  assert.equal(again.code, 0, again.out);
+  assert.doesNotMatch(again.steps, /to-tickets/);
+  assert.match(again.steps, /implement-spec/);
+  const unknown = entry({ subs: 3, fail: { "gh issue view": 99 } });
+  assert.notEqual(unknown.code, 0);
+  assert.equal(unknown.steps, "");
+  assert.equal(networkHit(unknown.log)?.type, "network");
+});
+
 // ---------- Nutzungslimit von Claude ----------
 
 const rle = (status: string, resetsAt?: number, type = "five_hour") =>
@@ -2138,11 +2242,16 @@ const PATTERNS = readFileSync(PATTERN_FILE, "utf8").split("\n").filter((l) => l 
   const [rule, scope, flags, source] = l.split("\t");
   return { rule, scope, re: new RegExp(source, flags === "i" ? "i" : "") };
 });
-function neutralityFindings(path: string, text: string): Finding[] {
+// Namen des eigenen Projekts liegen außerhalb des Repos (es ist öffentlich): je Zeile ein Muster, Groß/klein egal. Ohne Datei entfällt diese Prüfung.
+const NAMES_FILE = process.env.FACTORY_NAMES_FILE ?? "/etc/software-factory/eigene-namen.txt";
+const readNames = (file: string) => (existsSync(file) ? readFileSync(file, "utf8").split("\n").filter((l) => l.trim() && !l.startsWith("#")).map((l) => new RegExp(l, "i")) : []);
+const OWN_NAMES = readNames(NAMES_FILE);
+function neutralityFindings(path: string, text: string, names = OWN_NAMES): Finding[] {
   const found: Finding[] = [];
   text.split("\n").forEach((line, i) => {
     const hit = (rule: string, ok: boolean) => { if (ok) found.push({ rule, path, line: i + 1, text: line.trim() }); };
     for (const p of PATTERNS) if (p.scope === "alles") hit(p.rule, p.re.test(line));
+    hit("eigener-name", names.some((re) => re.test(line)));
     hit("nummer-im-kommentar", /(^|[^&\w])#\d+\b/.test(commentOf(path, line)));
     const name = line.match(/\btest\(\s*["'`]([^"'`]*)/)?.[1] ?? "";
     hit("nummer-im-testnamen", /#\d+\b/.test(name));
@@ -2159,23 +2268,41 @@ test("Neutralität: jedes Muster findet seine Beispielzeile", () => {
     ["nummer-im-kommentar", "a.sh", "  # nach Fehler " + "#" + "215"],
     ["nummer-im-testnamen", "a.test.ts", 'test' + '("macht etwas (' + "#" + '215)", () => {'],
     ["urheber-spur", "a.md", "Server holen: host" + "inger.com/" + "al" + "exclaude"],
+    ["interne-ip", "a.md", "Server unter 192.168" + ".178.20"],
+    ["interne-ip", "a.md", "Server unter 100.101" + ".7.9"],
+    ["projekt-pfad", "a.sh", "cd /root/projects" + "/beispiel-shop"],
+    ["projekt-pfad", "a.md", "liegt in /home" + "/anna/code"],
+    ["zugangsdaten", "a.md", "TOKEN=ghp" + "_" + "a1".repeat(18)],
+    ["zugangsdaten", "a.md", "-----BEGIN OPENSSH" + " PRIVATE KEY-----"],
     ["urheber-spur", "a.md", "git clone https://github.com/" + "Al" + "exPEClub/software-factory.git"],
   ];
   for (const [rule, path, line] of examples) {
     assert.ok(neutralityFindings(path, line).some((f) => f.rule === rule), `${rule} findet nichts in: ${line}`);
   }
   assert.deepEqual(neutralityFindings("a.ts", "const farbe = \"#123456\"; // Rot"), []);
+  assert.deepEqual(neutralityFindings("a.md", "127.0.0.1:4100, /root/projects/repo, /home/pwuser/.local"), []);
+});
+
+test("Neutralität: Namen des eigenen Projekts kommen aus einer Datei außerhalb des Repos", () => {
+  const file = join(tmp(), "namen.txt");
+  assert.deepEqual(readNames(file), []);
+  writeFileSync(file, "# Kommentar\n\nbeispiel-shop(?!/factory)\n");
+  const names = readNames(file);
+  assert.deepEqual(neutralityFindings("a.md", "Siehe Beispiel-Shop", names).map((f) => f.rule), ["eigener-name"]);
+  assert.deepEqual(neutralityFindings("a.md", "git clone https://github.com/beispiel-shop/factory", names), []);
 });
 
 test("Neutralität: die Musterdatei ist vollständig lesbar", () => {
   assert.deepEqual(PATTERNS.map((p) => `${p.rule}:${p.scope}`), [
-    "projekt-nummer:alles", "issue-verweis:alles", "tailnet-adresse:alles", "urheber-spur:alles", "nummer:nachricht", "chat-link:nachricht",
+    "projekt-nummer:alles", "issue-verweis:alles", "tailnet-adresse:alles", "urheber-spur:alles", "interne-ip:alles", "projekt-pfad:alles", "zugangsdaten:alles", "nummer:nachricht", "chat-link:nachricht",
   ]);
 });
 
 test("pre-push hook: hält einen Push mit Issue-Nummer oder Chat-Link in der Commit-Nachricht an, ein sauberer geht durch", () => {
   const d = mkdtempSync(join(tmpdir(), "prepush-"));
-  const git = (...args: string[]) => spawnSync("git", ["-C", join(d, "work"), "-c", "user.name=t", "-c", "user.email=t@example.org", ...args], { encoding: "utf8" });
+  const names = join(d, "namen.txt");
+  writeFileSync(names, "# Eigene Namen\n\nbeispiel-shop\n");
+  const git = (...args: string[]) => spawnSync("git", ["-C", join(d, "work"), "-c", "user.name=t", "-c", "user.email=t@example.org", ...args], { encoding: "utf8", env: { ...process.env, FACTORY_NAMES_FILE: names } });
   execFileSync("git", ["init", "-q", "--bare", join(d, "remote.git")]);
   execFileSync("git", ["init", "-q", "-b", "main", join(d, "work")]);
   git("config", "core.hooksPath", join(import.meta.dirname, "..", ".githooks"));
@@ -2185,6 +2312,7 @@ test("pre-push hook: hält einen Push mit Issue-Nummer oder Chat-Link in der Com
     "Retro " + "#" + "516: Aufräumen",
     "Regel geschärft\n\nClaude-Session: https://claude.ai/code/" + "session_01abc",
     "Siehe " + ["PROJ", "12"].join("-"),
+    "Fehler aus dem Beispiel-Shop behoben",
   ];
   commit("Retro: Aufräumen nach dem Code-Review ändert das Verhalten nicht");
   assert.equal(git("push", "-q", "origin", "main").status, 0); // erster Push eines neuen Branches
@@ -2206,6 +2334,7 @@ test("pre-push hook: hält einen Push mit Issue-Nummer oder Chat-Link in der Com
 const NEUTRALITY_EXCEPTIONS: { path: string; rule: string; contains: string; why: string }[] = [
   { path: "LICENSE", rule: "urheber-spur", contains: "Copyright (c) 2026", why: "Die MIT-Lizenz verlangt, den Hinweis des ursprünglichen Urhebers zu behalten." },
   { path: "README.md", rule: "urheber-spur", contains: "entstanden. Danke", why: "Ein Satz am Ende der README dankt dem Original, aus dem die Factory entstanden ist." },
+  { path: "runner/main.test.ts", rule: "zugangsdaten", contains: "const out = redact(", why: "Erfundene Tokens: Der Test prüft, dass redact() sie entfernt." },
 ];
 
 test("Neutralität: das Repo enthält nichts Projekt-Eigenes (Ausnahmen begründet und genutzt)", () => {
@@ -2227,6 +2356,14 @@ test("Neutralität: das Repo enthält nichts Projekt-Eigenes (Ausnahmen begründ
   assert.deepEqual(left, [], "Projekt-Eigenes gefunden");
   const unused = NEUTRALITY_EXCEPTIONS.filter((_, i) => !used.has(i)).map((e) => `${e.path} [${e.rule}] ${e.contains}`);
   assert.deepEqual(unused, [], "Ausnahme ohne Treffer: aus der Liste nehmen");
+});
+
+test("Läufe: Kosten vor der Korrektur der Zählung bleiben draußen und werden genannt, die Läufe selbst zählen", () => {
+  const run = (t: string, costUsd: number) => ({ t, repo: "a/b", issue: 7, phase: "build", status: "accepting", seconds: 60, costUsd });
+  const s = runStats([run("2026-12-02T23:00:00.000Z", 900), run("2026-12-03T08:00:00.000Z", 2), run("2026-12-04T08:00:00.000Z", 3)]);
+  assert.deepEqual([s.laeufe, s.kostenGegenwertUsd, s.ohneKosten], [3, 5, 1]);
+  assert.match(runStatsText(s), /5,00 \$.*ohne 1 Läufe vor dem 2026-12-03/);
+  assert.doesNotMatch(runStatsText(runStats([run("2026-12-04T08:00:00.000Z", 3)])), /ohne/);
 });
 
 // ---------- Speicher-Vorschlag ----------

@@ -2,6 +2,10 @@
 
 Neueste Einträge oben. Je Änderung eine Zeile: Datum und ein Satz.
 
+- 2026-12-23: Nach `maxReworks` Rückgaben lehnt `factory-report` eine weitere Rückgabe aus der Abnahme ab, statt sich auf die Anweisung zu verlassen.
+- 2026-12-23: Das Startskript wiederholt GitHub-Aufrufe bei kurzen Aussetzern, macht bei längeren eine Netz-Pause statt „Fehlgeschlagen“ und zerlegt eine Spec nur in Tickets, wenn es sicher noch keine gibt.
+- 2026-12-23: Neutralitäts-Test und pre-push hook finden auch interne IP-Adressen, Projekt-Pfade, Zugangsdaten und die Namen des eigenen Projekts aus einer Datei auf dem Server, und die Regeln sagen, dass ein Fund zuerst privat im Projekt ausgewertet wird.
+- 2026-12-23: `factory-measure` zählt die zu hoch gemessenen Kosten vor dem 2026-12-03 nicht mehr mit, und die Doku sagt richtig, dass der Mensch die Retro startet.
 - 2026-12-23: Vor jedem Push prüft ein pre-push hook die Commit-Nachrichten auf Projekt-Eigenes (dieselben Muster wie der Neutralitäts-Test, dazu jede Nummer mit `#` und Links zu Chats), und die Retro schreibt ihre Notiz zu einer Factory-Änderung ins Projekt-Issue statt in die Commit-Nachricht.
 - 2026-12-23: `factory-report` wiederholt das Lesen der Labels, wenn GitHub kurz nicht erreichbar ist, und bricht notfalls ab, statt das neue Status-Label neben das alte zu setzen (sonst konnte nach einem fertigen Bau ein zweiter Bau statt der Abnahme starten).
 - 2026-12-16: Räumt der Bau nach dem Code-Review Code auf, hält er vorher mit Tests fest, dass sich das Verhalten nicht ändert.

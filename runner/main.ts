@@ -221,6 +221,9 @@ export function reworksSinceApproval(issue: Issue): number {
   return n;
 }
 
+/** Letzte Abnahme-Runde: Die Abnahme darf nicht mehr zurückgeben (factory-report lehnt rework dann ab). */
+export const isLastRound = (cfg: Config, issue: Issue) => reworksSinceApproval(issue) >= cfg.maxReworks;
+
 /** Info-Kommentar eines Agenten ohne Marker (Zerlegung in Tickets aus /to-tickets). Agent und Mensch können denselben
  *  Login haben, deshalb zählt die feste Überschrift: Sonst gilt die Zerlegung im Review als Änderungswunsch. */
 export const isAgentInfoComment = (c: Comment) => c.body.trimStart().startsWith("### 🧩 Zerlegung in Tickets");
@@ -1099,6 +1102,7 @@ async function launch(cfg: Config, skills: { dir: string; ref: string }, repo: s
     "-e", "GH_TOKEN", "-e", authVar, // Werte kommen aus der Umgebung, nicht aus der Kommandozeile
     // Hintergrund-Subagenten nicht nach 10 Minuten abbrechen; das Job-Timeout begrenzt den Lauf.
     "-e", "CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=0",
+    ...(phase === "accept" && isLastRound(cfg, issue) ? ["-e", "FACTORY_LAST_ROUND=1"] : []),
     ...e2eEnv(cfg),
     "-v", `${dir}:/work`, ...scenarioMount,
     // Matt Pococks Skills: der Plugin-Ordner des geprüften Stands, nur lesend; der Pfad nennt den Stand
@@ -1975,7 +1979,7 @@ async function tickRepo(cfg: Config, repo: string, containers: Container[], unfi
     if (phase === "accept") {
       if (!prUrl) prUrl = (await findPr(repo, issue.number, "open"))?.url;
       const reworks = reworksSinceApproval(issue);
-      const last = reworks >= cfg.maxReworks;
+      const last = isLastRound(cfg, issue);
       await launch(cfg, skills, repo, issue, "accept", mode, prUrl,
         `${why ? `${why}\n- ` : ""}Abnahme-Runde: ${reworks + 1}${last ? " (letzte Runde: keine Rückgabe mehr. Bestanden → accepted, sonst unresolved)" : ""}`);
     } else {
