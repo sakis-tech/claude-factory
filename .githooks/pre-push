@@ -3,6 +3,8 @@
 # Eingeschaltet mit: git config core.hooksPath .githooks (macht setup.sh und factory-rollout).
 REMOTE="$1"
 MUSTER="$(dirname "$0")/muster.txt"
+# Namen des eigenen Projekts: außerhalb des Repos, je Zeile ein Muster. Fehlt die Datei, prüft der hook ohne sie.
+NAMEN="${FACTORY_NAMES_FILE:-/etc/software-factory/eigene-namen.txt}"
 FUND=$(mktemp)
 trap 'rm -f "$FUND"' EXIT
 
@@ -14,7 +16,7 @@ while read -r LOCAL_REF LOCAL_SHA REMOTE_REF REMOTE_SHA; do
   esac
   for C in $COMMITS; do
     MSG=$(git log -1 --format=%B "$C")
-    grep -v '^#' "$MUSTER" | while IFS='	' read -r REGEL GILT FALL MUSTER_RE; do
+    { grep -v '^#' "$MUSTER"; [ ! -r "$NAMEN" ] || grep -vE '^(#|[[:space:]]*$)' "$NAMEN" | sed 's/^/eigener-name\tnachricht\ti\t/'; } | while IFS='	' read -r REGEL GILT FALL MUSTER_RE; do
       [ -n "$MUSTER_RE" ] || continue
       if [ "$FALL" = i ]; then OPT=-niP; else OPT=-nP; fi
       printf '%s\n' "$MSG" | grep $OPT -- "$MUSTER_RE" | while IFS= read -r ZEILE; do

@@ -7,6 +7,22 @@ set -euo pipefail
 
 log() { echo "[factory] $*"; }
 
+# GitHub-Aufruf mit Wiederholung: bis zu fünf Versuche mit Pause, die Ausgabe erst bei Erfolg. Bleibt GitHub weg, endet
+# der Lauf mit einem Netzfehler als letzter Protokollzeile. Daran erkennt der Runner (networkHit) eine Netz-Pause statt eines Absturzes.
+net() {
+  local try out err; err=$(mktemp)
+  for try in 1 2 3 4 5; do
+    if out=$("$@" 2>"$err"); then rm -f "$err"; [ -z "$out" ] || printf '%s\n' "$out"; return 0; fi
+    log "GitHub-Aufruf gescheitert (Versuch $try von 5): $1 ${2:-} ${3:-}: $(tail -n 1 "$err")" >&2
+    [ "$try" -eq 5 ] || sleep "${FACTORY_NET_RETRY_SECONDS:-10}"
+  done
+  if grep -qiE 'error connecting|could not resolve|failed to connect|couldn.t connect|connection (refused|reset|timed out)|timeout|timed out|no such host|unreachable|early EOF|unexpected disconnect|HTTP 5[0-9][0-9]|returned error: 5[0-9][0-9]' "$err"; then
+    jq -nc --arg e "$(tail -n 1 "$err" | cut -c1-300)" '{type: "result", is_error: true, result: ("GitHub ist nicht erreichbar (connection_failed): " + $e)}' > /work/claude.jsonl
+  fi
+  rm -f "$err"
+  return 1
+}
+
 : "${REPO:?}" "${ISSUE:?}" "${BRANCH:?}"
 MODEL="${MODEL:-opus}"
 export PHASE="${PHASE:-build}"   # check = prüfen, build = entwickeln, accept = unabhängige Abnahme
@@ -17,8 +33,8 @@ WORKFLOW="${WORKFLOW:-pocock}"
 log "Skills: mattpocock-skills, Stand ${FACTORY_SKILLS_REF:-unbekannt}"
 
 gh auth setup-git >/dev/null
-GH_LOGIN=$(gh api user --jq .login)
-GH_ID=$(gh api user --jq .id)
+GH_LOGIN=$(net gh api user --jq .login)
+GH_ID=$(net gh api user --jq .id)
 git config --global user.name "$GH_LOGIN (Software Factory)"
 git config --global user.email "${GH_ID}+${GH_LOGIN}@users.noreply.github.com"
 git config --global init.defaultBranch main
@@ -28,11 +44,11 @@ FRESH_CLONE=0
 if [ ! -d repo/.git ]; then
   FRESH_CLONE=1
   log "Klone $REPO"
-  gh repo clone "$REPO" repo -- --quiet
+  net gh repo clone "$REPO" repo -- --quiet
 fi
 cd repo
-git fetch --quiet origin
-DEFAULT_BRANCH=$(gh repo view "$REPO" --json defaultBranchRef --jq .defaultBranchRef.name)
+net git fetch --quiet origin
+DEFAULT_BRANCH=$(net gh repo view "$REPO" --json defaultBranchRef --jq .defaultBranchRef.name)
 
 # Sicherung vor dem Zurücksetzen: Ein früherer Bau-Lauf kann hart beendet worden sein (Zeitlimit, Absturz).
 # Was er lokal hinterlassen hat, wird erst gesichert und auf GitHub hochgeladen, damit nichts verloren geht
@@ -78,7 +94,10 @@ rescue_previous_work() {
 if [ "$PHASE" = "build" ] && [ "$FRESH_CLONE" = "0" ]; then
   rescue_previous_work || log "Sicherung der Arbeit aus dem vorigen Lauf fehlgeschlagen, der Lauf startet trotzdem"
 fi
-if git ls-remote --exit-code --heads origin "$BRANCH" >/dev/null 2>&1; then
+# Ohne --exit-code: Ein fehlender Branch ist eine leere Antwort, ein Netzfehler bleibt ein Fehler. Sonst finge der Lauf
+# bei einem Aussetzer vom Standard-Branch aus neu an.
+REMOTE_BRANCH=$(net git ls-remote --heads origin "refs/heads/$BRANCH")
+if [ -n "$REMOTE_BRANCH" ]; then
   git checkout --quiet -B "$BRANCH" "origin/$BRANCH"
   # Die Abnahme startet immer mit genau dem gepushten Stand, ohne Reste früherer Läufe
   if [ "$PHASE" = "accept" ]; then git reset --quiet --hard "origin/$BRANCH" && git clean -ffdxq; fi
@@ -145,7 +164,7 @@ if [ "$PHASE" = "build" ]; then
   if { [ "$MODE" = "new" ] || [ "$MODE" = "retry" ]; } && [ "${ISSUE_KIND:-feature}" = "bug" ]; then
     # Bug-Weg (Label bug, vom Runner als ISSUE_KIND übergeben): Ursache finden und reparieren, keine Tickets.
     # Antwort, Rückgabe und Änderungswunsch laufen wie bei Features mit implement (unten).
-    OPEN_SUBS=$(gh issue view "$ISSUE" -R "$REPO" --json subIssues --jq '[.subIssues.nodes[] | select(.state == "OPEN")] | length' 2>/dev/null || echo 0)
+    OPEN_SUBS=$(net gh issue view "$ISSUE" -R "$REPO" --json subIssues --jq '[.subIssues.nodes[] | select(.state == "OPEN")] | length') || exit 1
     if [ "${OPEN_SUBS:-0}" != "0" ]; then
       # Zurück in die Prüfung (rejected): Nach dem Kommentar des Menschen prüft die Factory neu und wählt den Weg nach dem Label
       log "Bug mit $OPEN_SUBS offenen Sub-Issues: zurück an den Menschen statt Bau"
@@ -161,7 +180,8 @@ $(step_text diagnosing-bugs)
 $(cat /work/prompt.md)"; CODE=$?
     fi
   elif [ "$MODE" = "new" ] || [ "$MODE" = "retry" ]; then
-    SUBS=$(gh issue view "$ISSUE" -R "$REPO" --json subIssues --jq '.subIssues.totalCount' 2>/dev/null || echo 0)
+    # Nicht lesbar heißt nicht „keine Tickets“: Sonst zerlegt ein neuer Versuch die Spec ein zweites Mal
+    SUBS=$(net gh issue view "$ISSUE" -R "$REPO" --json subIssues --jq '.subIssues.totalCount') || exit 1
     if [ "${SUBS:-0}" = "0" ]; then
       log "Schritt 1: /mattpocock-skills:to-tickets"
       factory-report architecture "Spec wird in Tickets zerlegt (/mattpocock-skills:to-tickets)" >/dev/null

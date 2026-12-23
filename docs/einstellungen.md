@@ -18,7 +18,7 @@ Der Runner liest die Datei bei jedem Durchgang neu, ein Neustart ist nicht nöti
 | `hangMinutes` | `20` | Nach so vielen Minuten ohne Ausgabe und ohne Rechenlast gilt ein Lauf als Hänger und startet einmal neu (siehe [Funktionsweise](funktionsweise.md#hänger-und-neustart)). `0` = aus; dann endet auch ein am Nutzungslimit stehen gebliebener Lauf erst am Zeitlimit. |
 | `containerMemory` | siehe Vorlage | Speicher je Agent-Container (`docker --memory`). Ein laufender Container lässt sich ohne Neustart anheben: `docker update --memory <wert> --memory-swap <wert> <container>`. Den Wert schlägt die Factory vor, siehe [Speicher-Vorschlag](#speicher-vorschlag-für-containermemory). |
 | `containerCpus` | keine Grenze | Höchstens so viele CPU-Kerne je Agent-Container (`docker --cpus`, auch Kommazahlen). Ohne Grenze belegen parallele Tests alle Kerne; mit Grenze bleiben Kerne frei für Vorschau und Bedienung, Läufe dauern länger. |
-| `maxReworks` | `2` | Wie oft die Abnahme zurück in den Bau geben darf. Danach landet der PR mit „Abnahme nicht bestanden“ beim Menschen. |
+| `maxReworks` | `2` | Wie oft die Abnahme zurück in den Bau geben darf. In der letzten Runde lehnt `factory-report` eine Rückgabe ab. Danach landet der PR mit „Abnahme nicht bestanden“ beim Menschen. |
 | `allowedUsers` | `[]` | Weitere GitHub-Nutzer, deren Antworten und Änderungswünsche die Factory annimmt. Dein eigener Login zählt immer. |
 | `image` | `software-factory-job:latest` | Job-Image |
 | `dataDir` | `/var/lib/software-factory` | Arbeitsordner, Protokolle, Zustand, Metriken |

@@ -6,6 +6,9 @@ export type MetricRun = {
   status: string; seconds?: number | null; turns?: number | null; costUsd?: number | null;
 };
 
+/** Läufe vor diesem Tag haben zu hohe Kosten: Damals wurden alle Zwischenstände einer Sitzung addiert. Sie zählen nicht mit. */
+export const COST_VALID_FROM = "2026-12-03";
+
 const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
 const avg = (xs: number[]) => (xs.length ? sum(xs) / xs.length : 0);
 const median = (xs: number[]) => { if (!xs.length) return 0; const s = [...xs].sort((a, b) => a - b); const m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
@@ -36,7 +39,8 @@ export function runStats(runs: MetricRun[]) {
     abnahme: { laeufe: accepts.length, bestanden: accepts.filter((r) => r.status === "review").length, zurueckgegeben: accepts.filter((r) => r.status === "working").length, nichtBestandenMensch: accepts.filter((r) => r.status === "unresolved").length, beimErstenMalBestanden: firstAccept.filter((r) => r.status === "review").length, mitAbnahme: firstAccept.length },
     neuGestartet: runs.filter((r) => r.status === "restarted").length,
     fehlgeschlagen: runs.filter((r) => r.status === "failed").length,
-    kostenGegenwertUsd: sum(runs.map((r) => r.costUsd ?? 0)),
+    kostenGegenwertUsd: sum(runs.filter((r) => r.t >= COST_VALID_FROM).map((r) => r.costUsd ?? 0)),
+    ohneKosten: runs.filter((r) => r.t < COST_VALID_FROM && r.costUsd).length,
   };
 }
 
@@ -55,6 +59,6 @@ export function runStatsText(s: ReturnType<typeof runStats>): string {
     `Abnahme                      ${a.laeufe} Läufe: beim ersten Mal bestanden ${a.beimErstenMalBestanden} von ${a.mitAbnahme} (${pct(a.beimErstenMalBestanden, a.mitAbnahme)}), zurückgegeben ${a.zurueckgegeben}, nicht bestanden (Mensch entscheidet) ${a.nichtBestandenMensch}`,
     `Automatisch neu gestartet    ${s.neuGestartet}`,
     `Fehlgeschlagen               ${s.fehlgeschlagen}`,
-    `Kosten-Gegenwert (API-Preis) ${usd(s.kostenGegenwertUsd)} · läuft über das Abo, zählt gegen dessen Limits`,
+    `Kosten-Gegenwert (API-Preis) ${usd(s.kostenGegenwertUsd)} · läuft über das Abo, zählt gegen dessen Limits${s.ohneKosten ? ` · ohne ${s.ohneKosten} Läufe vor dem ${COST_VALID_FROM} (Kosten damals zu hoch gemessen)` : ""}`,
   ].join("\n");
 }

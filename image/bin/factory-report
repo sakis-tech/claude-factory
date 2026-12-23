@@ -92,6 +92,11 @@ fi
 case "$STAGE" in question|rejected) [ -n "$QUESTION" ] || { echo "$STAGE braucht --question" >&2; exit 2; } ;; esac
 case "$STAGE" in built|accepted|review|unresolved) [ -n "$PR_URL" ] || { echo "$STAGE braucht --pr <url>" >&2; exit 2; } ;; esac
 { [ "$STAGE" = "rework" ] || [ "$STAGE" = "unresolved" ]; } && { [ -n "$BODY_FILE" ] && [ -f "$BODY_FILE" ] || { echo "rework braucht --body-file mit den Befunden" >&2; exit 2; }; }
+# Letzte Abnahme-Runde (setzt der Runner nach maxReworks): keine Rückgabe mehr, sonst liefe der Wechsel aus Bau und Abnahme ohne Ende
+if [ "$STAGE" = "rework" ] && [ "${FACTORY_LAST_ROUND:-0}" = "1" ]; then
+  echo "Nicht gemeldet: Das ist die letzte Abnahme-Runde, eine Rückgabe gibt es nicht mehr. Melde stattdessen: factory-report unresolved \"<1–2 Sätze>\" --pr <url> --body-file <bericht>. Dann entscheidet der Mensch." >&2
+  exit 2
+fi
 
 : "${REPO:?}" "${ISSUE:?}"
 PHASE="${PHASE:-build}"
