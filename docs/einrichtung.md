@@ -85,6 +85,7 @@ Die Vorschau bekommt keine Zugangsdaten: Der Code der App kann weder GitHub noch
 Ab hier arbeitest du **auf deinem Rechner**. Die Specs schreibst du lokal mit Claude Code; die Factory bekommt nur das fertige Ergebnis.
 
 ```bash
+cd ~
 git clone https://github.com/sakis-tech/claude-factory.git
 cd claude-factory
 ./scripts/install-local-skills.sh
@@ -107,7 +108,7 @@ Die Factory arbeitet nur in Repos, die du ihr ausdrücklich gibst. Dabei legt si
 
 ```bash
 export FACTORY_SERVER=root@DEINE-SERVER-IP
-~/software-factory/scripts/new-project.sh mein-projekt      # --public für ein öffentliches Repo
+~/claude-factory/scripts/new-project.sh mein-projekt      # --public für ein öffentliches Repo
 ```
 
 Das Skript legt auf GitHub ein leeres Repo an, legt das Startpaket aus `template/` hinein (committet und pusht es) und bindet das Repo per SSH an deine Factory an. Dann im Projektordner: Briefing in `docs/briefing.md` ablegen, Claude Code starten, `/init` ausführen, einmal `/mattpocock-skills:setup-matt-pocock-skills` ([pocock-workflow.md](pocock-workflow.md)), Ergebnis prüfen und pushen.
@@ -136,7 +137,7 @@ Innerhalb einer Minute übernimmt die Factory. Den Fortschritt siehst du auf dem
 | **Fertig** | Gemergt | – |
 | **Fehlgeschlagen** | Technisch hängen geblieben | Im Issue kommentieren, dann versucht die Factory es erneut |
 
-**Bugs** brauchen keine Spec: Issue mit dem Label `factory` anlegen und beschreiben, was falsch ist und was du stattdessen erwartest.
+**Bugs** brauchen keine Spec: Issue mit den Labels `bug` und `factory` anlegen und beschreiben, was falsch ist und was du stattdessen erwartest.
 
 Im Pull Request findest du, was umgesetzt wurde, jedes Akzeptanzkriterium mit Ergebnis, die Annahmen der Factory, die Ergebnisse der Prüfungen, Screenshots, den Abnahmebericht und als Kommentar den Vorschau-Link. Gefällt dir etwas nicht, schreib es ins Issue; die Factory arbeitet am selben Pull Request weiter. **Gemergt wird immer von dir, nie von der Factory.**
 

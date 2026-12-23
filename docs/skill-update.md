@@ -8,7 +8,7 @@ Ein neuer Stand von Matt wird **nie einfach installiert**. Er kann Skills änder
 
 - Der Runner fragt höchstens einmal im Monat bei GitHub nach Matts neuestem Commit (verglichen wird der Commit, nicht die Versionsnummer). Er installiert dabei nichts. Bei einem GitHub-Fehler versucht er es am nächsten Tag noch einmal.
 - Die Statusseite zeigt dauerhaft „Skills: geprüfter Stand vom …“ und gegebenenfalls „neuer Stand vom … verfügbar (N Änderungen, Factory-Skills betroffen: ja/nein)“. Die Ampel bleibt dabei grün.
-- Der Factory-Wächter meldet einen neuen Stand einmal im Chat. Schreibst du dort **„aktualisieren“**, startet der Update-Ablauf unten.
+- Der Factory-Wächter meldet einen neuen Stand einmal im Chat. Schreibst du dort **„aktualisieren“**, startet der Update-Ablauf unten. Ohne Schreibrecht auf das Factory-Repo meldet er nichts: Dann kommt ein neuer Stand mit `factory-rollout`, sobald er im Original geprüft ist.
 
 Factory-Skills (Liste `factorySkills` in `skills.json`): Skills, die die Factory oder ihre Texte aufrufen. „Betroffen: ja“ heißt, eine Datei unter einem dieser Skills hat sich geändert.
 

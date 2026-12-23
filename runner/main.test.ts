@@ -2465,3 +2465,41 @@ test("factory-measure: Skill-Aufrufe je Lauf und je Feature, alte Protokolle ohn
   assert.match(text.stdout, /Skill-Aufrufe/);
   assert.match(text.stdout, /code-review 1, implement-spec 1, pr 1, to-tickets 1 · Teil-Agenten: tdd 2/);
 });
+
+// ---------- Wächter: Factory ohne Schreibrecht ----------
+
+// Funktionen aus watch.sh einzeln laden (das Skript selbst ist eine Endlosschleife), gh ist eine Attrappe
+const watchRun = (push: string, script: string, origin = "https://github.com/o/fabrik.git") => {
+  const d = tmp();
+  const bin = join(d, "bin"), factory = join(d, "factory");
+  mkdirSync(bin); mkdirSync(factory);
+  writeFileSync(join(bin, "gh"), `#!/bin/sh\n[ "$2" = repos/o/fabrik ] || exit 1\n${push === "fehler" ? "exit 1" : `echo ${push}`}\n`, { mode: 0o755 });
+  execFileSync("git", ["init", "-q", factory]);
+  execFileSync("git", ["-C", factory, "remote", "add", "origin", origin]);
+  mkdirSync(join(d, "state"));
+  writeFileSync(join(d, "state", "skills-update.json"), JSON.stringify({ notice: { sha: "a".repeat(40), date: "2026-12-01", ahead: 3, affected: false, affectedSkills: [] } }));
+  const watch = join(import.meta.dirname, "..", "extras", "factory-lead", "watch.sh");
+  const load = ["factory_readonly", "readonly_rules", "retro_rules", "skills_notice"].map((f) => `/^${f}()/,/^}/p`).join(";");
+  const r = spawnSync("bash", ["-c", `eval "$(sed -n '${load}' "$WATCH")"\nlog() { echo "log $*"; }\nstart_chat() { echo "chat $1"; }\n${script}`], {
+    encoding: "utf8", env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, WATCH: watch, FACTORY_DIR: factory, REPO: "o/r", DATA_DIR: d, STATE_DIR: d },
+  });
+  assert.equal(r.status, 0, r.stderr);
+  return r.stdout;
+};
+
+test("Wächter: ohne Schreibrecht auf die Factory ändert die Retro nur das Projekt, sonst bleibt sie wie bisher", () => {
+  const LOCK = /KEIN SCHREIBRECHT AUF DIE FACTORY/;
+  for (const origin of ["https://github.com/o/fabrik.git", "https://github.com/o/fabrik", "git@github.com:o/fabrik.git"]) {
+    const out = watchRun("false", "retro_rules 7", origin);
+    assert.match(out, LOCK, origin);
+    assert.ok(out.search(LOCK) < out.indexOf("Für diese Retro gelten"));
+  }
+  assert.doesNotMatch(watchRun("true", "retro_rules 7"), LOCK);
+  assert.doesNotMatch(watchRun("fehler", "retro_rules 7"), LOCK); // GitHub kurz weg: nichts umstellen
+});
+
+test("Wächter: ohne Schreibrecht auf die Factory startet kein Skill-Update-Chat, und der Stand gilt als gemeldet", () => {
+  const twice = "skills_notice; echo --; skills_notice";
+  assert.match(watchRun("false", twice), /^log Skills: neuer Stand aaaaaaa, kein Schreibrecht[^\n]*\n--\n$/);
+  assert.match(watchRun("true", twice), /^chat retro-skills-aaaaaaa\n--\n$/);
+});

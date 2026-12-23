@@ -53,6 +53,20 @@ Solange die Dateien da sind, wird dieser Chat nicht automatisch beendet. Nimm di
 EOF
 }
 
+factory_readonly() { # wahr, wenn GitHub sicher sagt: kein Schreibrecht auf das Factory-Repo (origin). Unklar (z. B. Netzfehler) zählt nicht.
+  local slug
+  slug=$(git -C "$FACTORY_DIR" remote get-url origin 2>/dev/null | sed -nE 's#^.*github\.com[:/]([^/]+/[^/]+)$#\1#p' | sed 's#\.git$##')
+  [ -n "$slug" ] && [ "$(gh api "repos/$slug" --jq .permissions.push 2>/dev/null)" = false ]
+}
+
+readonly_rules() { # Zusatz zur Retro, wenn die Factory nicht dem Nutzer gehört; sonst leer
+  factory_readonly || return 0
+  cat <<EOF
+KEIN SCHREIBRECHT AUF DIE FACTORY. Das geht allen Regeln unten vor: In $FACTORY_DIR änderst und committest du nichts, auch kein Zurücknehmen, und du rollst dort nichts aus. Weil: Ein eigener Commit lässt sich nicht hochladen und blockiert später die Updates der Factory. Die eine Änderung dieser Retro machst du nur im Projekt. Läge die beste Änderung in der Factory, nenn sie dem Nutzer in einem Satz in der Zusammenfassung; leg dafür im Factory-Repo kein Issue an (es ist öffentlich, die Läufe enthalten Projekt-Daten).
+
+EOF
+}
+
 retro_rules() { # $1 Issue-Nr: Quellen und Zusatzregeln der Retro
   local key="${REPO//\//__}__$1"
   cat <<EOF
@@ -64,6 +78,7 @@ Die Sitzungen, um die es geht, sind die Factory-Läufe dieses Features (nicht di
 - Issue #$1 samt Kommentaren und Sub-Issues, der gemergte PR samt Abnahmebericht und Änderungswünschen (gh)
 Das Projekt ist der Arbeitsordner hier, die Factory liegt unter $FACTORY_DIR.
 
+$(readonly_rules)
 Für diese Retro gelten zusätzlich zum Skill diese Regeln. Sie gehen dem Skill vor.
 Handbuch heißt: die Anweisungstexte für die Agenten. In der Factory alles unter workflows/ und stacks/, im Projekt CLAUDE.md, CODING_STANDARDS.md und docs/stack.md samt den Dateien, auf die es verweist.
 1. Zuerst die letzte Änderung beurteilen. Such in beiden Repos den letzten Retro-Commit mit der Zeile "Gegriffen heißt:" (git log --grep "Gegriffen heißt") und prüfe die Zahl, die dort genannt ist, an den Läufen seither (factory-measure, Skill-Liste), nicht nach Eindruck. Gegriffen: bleibt. Kam nicht vor: bleibt. Nicht gegriffen: Du nimmst sie selbst zurück (git revert; in der Factory mit CHANGELOG-Zeile). Das Zurücknehmen ist dann die eine Änderung dieser Retro.
@@ -131,6 +146,8 @@ skills_notice() {
   [ -n "$sha" ] || return 0
   seen=$(cat "$STATE_DIR/skills-notice" 2>/dev/null || echo "")
   [ "$sha" = "$seen" ] && return 0
+  # Ohne Schreibrecht auf die Factory kommt ein neuer Stand mit factory-rollout, nicht über den Update-Ablauf
+  if factory_readonly; then log "Skills: neuer Stand ${sha:0:7}, kein Schreibrecht auf die Factory, kein Chat"; echo "$sha" > "$STATE_DIR/skills-notice"; return 0; fi
   n_file="$STATE_DIR/retries/skills-$sha"; mkdir -p "$STATE_DIR/retries"
   n=$(( $(cat "$n_file" 2>/dev/null || echo 0) + 1 )); echo "$n" > "$n_file"
   if [ "$n" -gt 5 ]; then [ "$n" = 6 ] && log "Skills: Chat-Start für neuen Stand ${sha:0:7} 5-mal fehlgeschlagen, aufgegeben (Statusseite zeigt ihn weiter)"; return 0; fi
