@@ -2,6 +2,7 @@
 
 Neueste Einträge oben. Je Änderung eine Zeile: Datum und ein Satz.
 
+- 2026-12-23: Wer kein Schreibrecht auf das Factory-Repo hat, bekommt von der Retro nur Änderungen im eigenen Projekt und keinen Skill-Update-Chat, und die Einrichtungs-Anleitung nennt den richtigen Ordner für `new-project.sh` und das Label `bug`.
 - 2026-12-23: Nach `maxReworks` Rückgaben lehnt `factory-report` eine weitere Rückgabe aus der Abnahme ab, statt sich auf die Anweisung zu verlassen.
 - 2026-12-23: Das Startskript wiederholt GitHub-Aufrufe bei kurzen Aussetzern, macht bei längeren eine Netz-Pause statt „Fehlgeschlagen“ und zerlegt eine Spec nur in Tickets, wenn es sicher noch keine gibt.
 - 2026-12-23: Neutralitäts-Test und pre-push hook finden auch interne IP-Adressen, Projekt-Pfade, Zugangsdaten und die Namen des eigenen Projekts aus einer Datei auf dem Server, und die Regeln sagen, dass ein Fund zuerst privat im Projekt ausgewertet wird.

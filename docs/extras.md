@@ -44,6 +44,8 @@ Projektbezogene Angaben (Repo, lokaler Klon, Vorschau-Adresse) stehen nur in `fa
 - Speicher: Sie liest den Abschnitt „Speicher“ von `factory-measure`. Bei einem Vorschlag fragt sie den Menschen und setzt `containerMemory` erst nach seinem Ja, nach einer Sicherung der Einstellung. Bei „Maschine zu klein“ nennt sie die zwei Hebel und ändert nichts.
 - Ausgerollt wird nur, wenn kein Lauf aktiv ist.
 
+**Ohne Schreibrecht auf das Factory-Repo** (du nutzt die Factory direkt aus dem Original) ändert die Retro nur dein Projekt und nennt dir Ideen für die Factory nur. So bleibt `factory-rollout` möglich. Willst du auch die Factory selbst anpassen, leg einen eigenen Fork an und trag ihn auf dem Server als `origin` ein.
+
 Abschalten: `FACTORY_LEAD_RETRO_CMD=` (leer).
 
 **Live-Update.** Mit `FACTORY_LEAD_LIVE_UPDATE_DOC=<Datei im Projekt>` merkt sich der Wächter jedes gemergte Feature als „noch nicht live“ (`/var/lib/factory-lead/live-pending/<Issue>`). Der Chat macht zuerst die Retro und nennt am Schluss alle noch nicht eingespielten Features, die Schritte der Update-Anleitung aus dieser Datei und was danach zu prüfen ist, und bittet den Menschen, nach dem Update „Update eingespielt“ zu tippen. Erst dann löscht er die Merkzettel. Solange einer da ist, beendet das Aufräumen den Chat nicht. Leer = aus; ein Projekt ohne Live-Server merkt davon nichts.
