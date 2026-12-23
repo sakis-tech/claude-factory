@@ -1,0 +1,9 @@
+# Muster für Projekt-Eigenes. Gelesen vom Neutralitäts-Test (runner/main.test.ts) und vom pre-push hook.
+# Spalten mit Tab getrennt: Regel, gilt für (alles = Dateien und Commit-Nachrichten, nachricht = nur Commit-Nachrichten), i = Groß/klein egal, Muster (Perl/JS-Regex).
+# Buchstaben in eckigen Klammern verhindern, dass diese Datei sich selbst meldet.
+projekt-nummer	alles	-	PROJ-\d+
+issue-verweis	alles	-	[\w.-]+(/[\w.-]+)?#\d+\b
+tailnet-adresse	alles	-	\.ts\.net\b
+urheber-spur	alles	i	[h]ostinger|[a]lex ?sprogis|[a]lexpeclub|[a]lexclaude|\b[a]lex\b
+nummer	nachricht	-	#\d+
+chat-link	nachricht	-	claude\.ai/code/session_

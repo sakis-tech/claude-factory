@@ -2132,14 +2132,17 @@ function commentOf(path: string, line: string): string {
   }
   return "";
 }
+// Die Muster für Dateien und Commit-Nachrichten stehen in .githooks/muster.txt; der pre-push hook liest dieselbe Datei.
+const PATTERN_FILE = join(import.meta.dirname, "..", ".githooks", "muster.txt");
+const PATTERNS = readFileSync(PATTERN_FILE, "utf8").split("\n").filter((l) => l && !l.startsWith("#")).map((l) => {
+  const [rule, scope, flags, source] = l.split("\t");
+  return { rule, scope, re: new RegExp(source, flags === "i" ? "i" : "") };
+});
 function neutralityFindings(path: string, text: string): Finding[] {
   const found: Finding[] = [];
   text.split("\n").forEach((line, i) => {
     const hit = (rule: string, ok: boolean) => { if (ok) found.push({ rule, path, line: i + 1, text: line.trim() }); };
-    hit("projekt-nummer", /PROJ-\d+/.test(line));
-    hit("issue-verweis", /[\w.-]+(\/[\w.-]+)?#\d+\b/.test(line));
-    hit("tailnet-adresse", /\.ts\.net\b/.test(line));
-    hit("urheber-spur", /[h]ostinger|[a]lex ?sprogis|[a]lexpeclub|[a]lexclaude|\b[a]lex\b/i.test(line));
+    for (const p of PATTERNS) if (p.scope === "alles") hit(p.rule, p.re.test(line));
     hit("nummer-im-kommentar", /(^|[^&\w])#\d+\b/.test(commentOf(path, line)));
     const name = line.match(/\btest\(\s*["'`]([^"'`]*)/)?.[1] ?? "";
     hit("nummer-im-testnamen", /#\d+\b/.test(name));
@@ -2162,6 +2165,41 @@ test("Neutralität: jedes Muster findet seine Beispielzeile", () => {
     assert.ok(neutralityFindings(path, line).some((f) => f.rule === rule), `${rule} findet nichts in: ${line}`);
   }
   assert.deepEqual(neutralityFindings("a.ts", "const farbe = \"#123456\"; // Rot"), []);
+});
+
+test("Neutralität: die Musterdatei ist vollständig lesbar", () => {
+  assert.deepEqual(PATTERNS.map((p) => `${p.rule}:${p.scope}`), [
+    "projekt-nummer:alles", "issue-verweis:alles", "tailnet-adresse:alles", "urheber-spur:alles", "nummer:nachricht", "chat-link:nachricht",
+  ]);
+});
+
+test("pre-push hook: hält einen Push mit Issue-Nummer oder Chat-Link in der Commit-Nachricht an, ein sauberer geht durch", () => {
+  const d = mkdtempSync(join(tmpdir(), "prepush-"));
+  const git = (...args: string[]) => spawnSync("git", ["-C", join(d, "work"), "-c", "user.name=t", "-c", "user.email=t@example.org", ...args], { encoding: "utf8" });
+  execFileSync("git", ["init", "-q", "--bare", join(d, "remote.git")]);
+  execFileSync("git", ["init", "-q", "-b", "main", join(d, "work")]);
+  git("config", "core.hooksPath", join(import.meta.dirname, "..", ".githooks"));
+  git("remote", "add", "origin", join(d, "remote.git"));
+  const commit = (msg: string) => { writeFileSync(join(d, "work", "a.txt"), msg); git("add", "a.txt"); git("commit", "-q", "-m", msg); };
+  const bad = [
+    "Retro " + "#" + "516: Aufräumen",
+    "Regel geschärft\n\nClaude-Session: https://claude.ai/code/" + "session_01abc",
+    "Siehe " + ["PROJ", "12"].join("-"),
+  ];
+  commit("Retro: Aufräumen nach dem Code-Review ändert das Verhalten nicht");
+  assert.equal(git("push", "-q", "origin", "main").status, 0); // erster Push eines neuen Branches
+  for (const msg of bad) {
+    commit(msg);
+    const r = git("push", "-q", "origin", "main");
+    assert.notEqual(r.status, 0, `nicht angehalten: ${msg}`);
+    assert.match(r.stderr, /Push angehalten/);
+    git("reset", "-q", "--hard", "HEAD~1");
+  }
+  commit("Farbe " + "#" + "123456 im Kommentar"); // auch Farbwerte: in Nachrichten ist jede Nummer gesperrt
+  assert.notEqual(git("push", "-q", "origin", "main").status, 0);
+  git("commit", "-q", "--amend", "-m", "Farbe im Kommentar angepasst");
+  assert.equal(git("push", "-q", "origin", "main").status, 0);
+  rmSync(d, { recursive: true, force: true });
 });
 
 // Begründete Ausnahmen: je Datei, Regel und Textstück; alles andere in derselben Datei wird weiter geprüft.

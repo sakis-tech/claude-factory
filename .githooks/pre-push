@@ -1,0 +1,31 @@
+#!/bin/sh
+# Hält einen Push an, wenn eine der neuen Commit-Nachrichten Projekt-Eigenes enthält (Muster in muster.txt).
+# Eingeschaltet mit: git config core.hooksPath .githooks (macht setup.sh und factory-rollout).
+REMOTE="$1"
+MUSTER="$(dirname "$0")/muster.txt"
+FUND=$(mktemp)
+trap 'rm -f "$FUND"' EXIT
+
+while read -r LOCAL_REF LOCAL_SHA REMOTE_REF REMOTE_SHA; do
+  case "$LOCAL_SHA" in *[!0]*) ;; *) continue ;; esac # Löschen eines Branches: nichts zu prüfen
+  case "$REMOTE_SHA" in
+    *[!0]*) COMMITS=$(git rev-list "$REMOTE_SHA..$LOCAL_SHA" 2>/dev/null || git rev-list "$LOCAL_SHA" --not --remotes="$REMOTE") ;;
+    *) COMMITS=$(git rev-list "$LOCAL_SHA" --not --remotes="$REMOTE") ;;
+  esac
+  for C in $COMMITS; do
+    MSG=$(git log -1 --format=%B "$C")
+    grep -v '^#' "$MUSTER" | while IFS='	' read -r REGEL GILT FALL MUSTER_RE; do
+      [ -n "$MUSTER_RE" ] || continue
+      if [ "$FALL" = i ]; then OPT=-niP; else OPT=-nP; fi
+      printf '%s\n' "$MSG" | grep $OPT -- "$MUSTER_RE" | while IFS= read -r ZEILE; do
+        printf '%s [%s] Zeile %s\n' "$(git log -1 --format='%h %s' "$C")" "$REGEL" "$ZEILE" >> "$FUND"
+      done
+    done
+  done
+done
+
+[ -s "$FUND" ] || exit 0
+echo "Push angehalten: Commit-Nachrichten enthalten Projekt-Eigenes (das Repo ist öffentlich)." >&2
+cat "$FUND" >&2
+echo "Die Nachricht der noch nicht hochgeladenen Commits neu schreiben (git commit --amend oder git rebase), dann erneut pushen. Nie mit --no-verify umgehen." >&2
+exit 1

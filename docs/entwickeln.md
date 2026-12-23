@@ -27,7 +27,7 @@ Diese Bausteine gab es oder waren geplant; sie fehlen mit Absicht. Bitte nicht o
 
 ## Entwickeln
 
-Tests für den Runner: `node --test runner/main.test.ts` (Node 22.6+, ohne GitHub und Docker). Dazu gehört ein Neutralitäts-Test, der das Repo frei von Projekt-Eigenem hält. Regeln für Änderungen: [CLAUDE.md](../CLAUDE.md).
+Tests für den Runner: `node --test runner/main.test.ts` (Node 22.6+, ohne GitHub und Docker). Dazu gehört ein Neutralitäts-Test, der das Repo frei von Projekt-Eigenem hält. Dieselben Muster (`.githooks/muster.txt`) prüft der pre-push hook in den Commit-Nachrichten; `setup.sh` und `factory-rollout` schalten ihn ein. Regeln für Änderungen: [CLAUDE.md](../CLAUDE.md).
 
 Neue Version auf den Server holen: `factory-rollout` (nur, wenn kein Bau läuft). Rückweg: Commit zurücknehmen, dann `factory-rollout`.
 

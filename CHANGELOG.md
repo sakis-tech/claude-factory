@@ -2,6 +2,7 @@
 
 Neueste Einträge oben. Je Änderung eine Zeile: Datum und ein Satz.
 
+- 2026-12-23: Vor jedem Push prüft ein pre-push hook die Commit-Nachrichten auf Projekt-Eigenes (dieselben Muster wie der Neutralitäts-Test, dazu jede Nummer mit `#` und Links zu Chats), und die Retro schreibt ihre Notiz zu einer Factory-Änderung ins Projekt-Issue statt in die Commit-Nachricht.
 - 2026-12-23: `factory-report` wiederholt das Lesen der Labels, wenn GitHub kurz nicht erreichbar ist, und bricht notfalls ab, statt das neue Status-Label neben das alte zu setzen (sonst konnte nach einem fertigen Bau ein zweiter Bau statt der Abnahme starten).
 - 2026-12-16: Räumt der Bau nach dem Code-Review Code auf, hält er vorher mit Tests fest, dass sich das Verhalten nicht ändert.
 - 2026-12-16: Die Abnahme überspringt Wartezeiten der App, indem sie die Zeitstempel ihrer Testdaten zurückdatiert, statt die Frist abzuwarten.
