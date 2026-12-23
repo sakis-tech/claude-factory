@@ -2,6 +2,7 @@
 
 Neueste Einträge oben. Je Änderung eine Zeile: Datum und ein Satz.
 
+- 2026-12-23: `factory-report` wiederholt das Lesen der Labels, wenn GitHub kurz nicht erreichbar ist, und bricht notfalls ab, statt das neue Status-Label neben das alte zu setzen (sonst konnte nach einem fertigen Bau ein zweiter Bau statt der Abnahme starten).
 - 2026-12-16: Räumt der Bau nach dem Code-Review Code auf, hält er vorher mit Tests fest, dass sich das Verhalten nicht ändert.
 - 2026-12-16: Die Abnahme überspringt Wartezeiten der App, indem sie die Zeitstempel ihrer Testdaten zurückdatiert, statt die Frist abzuwarten.
 - 2026-12-12: Die Factory hat ein eigenes Repo ohne Vorgeschichte, eine neue README für Einsteiger mit Dank an das Original, und die Abschnitte für Entwickler stehen in `docs/entwickeln.md`.

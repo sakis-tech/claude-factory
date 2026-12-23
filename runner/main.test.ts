@@ -1755,6 +1755,37 @@ test("factory-report done: legt die Fertig-Meldung an, lehnt aber bei offenen Ä
   assert.match(wrong.stderr, /nicht der Branch factory\/99/);
 });
 
+test("factory-report: scheitert das Lesen der Labels, wird wiederholt und das alte Status-Label trotzdem entfernt; scheitert es dauerhaft, gilt nichts als gemeldet", () => {
+  const run = (viewFailures: number) => {
+    const work = tmp(), bin = join(work, "bin"), log = join(work, "gh.log");
+    mkdirSync(bin);
+    // Gespieltes gh: Lesen der Labels scheitert die ersten Male (GitHub kurz weg), danach steht das alte Label da
+    writeFileSync(join(bin, "gh"), `#!/usr/bin/env bash
+echo "gh $*" >> "${log}"
+if [ "$1 $2" = "issue view" ]; then
+  n=$(( $(cat "${work}/views" 2>/dev/null || echo 0) + 1 )); echo "$n" > "${work}/views"
+  [ "$n" -le ${viewFailures} ] && { echo "error connecting to api.github.com" >&2; exit 1; }
+  echo "factory:working"; exit 0
+fi
+cat >/dev/null; exit 0
+`, { mode: 0o755 });
+    const r = spawnSync("bash", [report, "built", "fertig", "--pr", "https://x/pull/3"], {
+      env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, FACTORY_WORK: work, REPO: "a/b", ISSUE: "7", PHASE: "build", FACTORY_REPORT_RETRY_SECONDS: "0" }, encoding: "utf8" });
+    const calls = existsSync(log) ? readFileSync(log, "utf8") : "";
+    return { r, calls, done: existsSync(join(work, "step-done")) };
+  };
+  const ok = run(2);
+  assert.equal(ok.r.status, 0, ok.r.stderr);
+  assert.match(ok.calls, /issue edit 7 -R a\/b --add-label factory:accepting --remove-label factory:working/);
+  assert.ok(ok.done);
+
+  const down = run(99);
+  assert.notEqual(down.r.status, 0);
+  assert.match(down.r.stderr, /Labels/);
+  assert.doesNotMatch(down.calls, /issue (edit|comment)/);
+  assert.ok(!down.done, "nichts als gemeldet markiert");
+});
+
 // ---------- Nutzungslimit von Claude ----------
 
 const rle = (status: string, resetsAt?: number, type = "five_hour") =>

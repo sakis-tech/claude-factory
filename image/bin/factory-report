@@ -97,7 +97,15 @@ case "$STAGE" in built|accepted|review|unresolved) [ -n "$PR_URL" ] || { echo "$
 PHASE="${PHASE:-build}"
 
 # Status-Label tauschen
-CURRENT=$(gh issue view "$ISSUE" -R "$REPO" --json labels --jq '.labels[].name' | grep '^factory:' || true)
+# Ohne die aktuellen Labels bliebe das alte Status-Label neben dem neuen stehen. Darum bei einem
+# Fehler (z. B. GitHub kurz nicht erreichbar) wiederholen und notfalls abbrechen, ohne etwas als gemeldet zu markieren.
+LABELS=""
+for TRY in 1 2 3 4 5; do
+  LABELS=$(gh issue view "$ISSUE" -R "$REPO" --json labels --jq '.labels[].name') && break
+  [ "$TRY" -eq 5 ] && { echo "Konnte die Labels des Issues nicht lesen (GitHub nicht erreichbar?). Nichts gemeldet: Ruf factory-report in einer Minute noch einmal genauso auf." >&2; exit 1; }
+  sleep "${FACTORY_REPORT_RETRY_SECONDS:-10}"
+done
+CURRENT=$(printf '%s\n' "$LABELS" | grep '^factory:' || true)
 ARGS=(--add-label "factory:$STATUS")
 for L in $CURRENT; do [ "$L" != "factory:$STATUS" ] && ARGS+=(--remove-label "$L"); done
 gh issue edit "$ISSUE" -R "$REPO" "${ARGS[@]}" >/dev/null
